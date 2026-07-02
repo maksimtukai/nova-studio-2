@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: linear-gradient(135deg, #0d0d0d 0%, #1a1a2e 50%, #0d0d0d 100%);
+      color: #00ff41;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      padding: 20px;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 80%, rgba(0, 255, 65, 0.03) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(0, 255, 65, 0.03) 0%, transparent 50%),
+        radial-gradient(circle at 40% 40%, rgba(0, 255, 65, 0.02) 0%, transparent 30%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container {
+      position: relative;
+      z-index: 1;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 40px);
+      text-align: center;
+    }
+    h1 { margin-bottom: 20px; font-size: 24px; }
+    .auth-bar {
+      margin-bottom: 20px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .filter-bar {
+      margin-bottom: 20px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+    .filter-bar select {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      color: #00ff41;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .filter-bar select:focus { border-color: #00ff41; outline: none; }
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #00ff41;
+      font-size: 11px;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      background: #00ff41;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .auth-bar input {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      color: #00ff41;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-family: inherit;
+    }
+    .auth-bar button {
+      background: #0a2a0a;
+      border: 1px solid #00ff41;
+      color: #00ff41;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .auth-bar button:hover { background: #00ff41; color: #0d0d0d; }
+    .stats { display: none; }
+    .stats.visible { display: block; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 15px;
+      width: 100%;
+    }
+    .stat-card {
+      background: #111;
+      border: 1px solid #1a1a1a;
+      padding: 20px;
+      border-radius: 4px;
+    }
+    .stat-card h3 { color: #888; margin-bottom: 10px; font-size: 12px; }
+    .stat-card .value { font-size: 32px; font-weight: bold; }
+    .stat-card table { width: 100%; margin-top: 10px; }
+    .stat-card table td { padding: 5px 0; border-bottom: 1px solid #1a1a1a; }
+    .stat-card table td:first-child { color: #888; }
+    .stat-card table td:last-child { text-align: right; }
+    .chart { margin-top: 15px; }
+    .bar-chart { display: flex; flex-direction: column; gap: 8px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; }
+    .bar-label { width: 200px; color: #888; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-container { flex: 1; background: #1a1a1a; height: 20px; border-radius: 2px; overflow: hidden; }
+    .bar { height: 100%; background: #00ff41; transition: width 0.3s; }
+    .bar-value { width: 50px; text-align: right; color: #00ff41; }
+    .actions { margin-top: 20px; }
+    .actions button {
+      background: #1a0a0a;
+      border: 1px solid #ff4444;
+      color: #ff4444;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .actions button:hover { background: #ff4444; color: #0d0d0d; }
+    .msg { margin-left: 10px; font-size: 12px; }
+    .error { color: #ff4444; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Analytics</h1>
+    
+    <div class="auth-bar">
+      <input type="password" id="keyInput" placeholder="Admin Key">
+      <button onclick="loadStats()">Load Stats</button>
+      <span id="msg" class="msg"></span>
+    </div>
+
+    <div class="filter-bar" id="filterBar" style="display:none;">
+      <select id="timeFilter">
+        <option value="all">Все время</option>
+        <option value="today">Сегодня</option>
+        <option value="week">Неделя</option>
+        <option value="month">Месяц</option>
+      </select>
+      <div class="live-indicator">
+        <div class="live-dot"></div>
+        <span>LIVE</span>
+      </div>
+      <button onclick="exportCSV()" style="background:#0a2a0a;border:1px solid #00ff41;color:#00ff41;padding:6px 12px;border-radius:4px;cursor:pointer;font-family:inherit;">Export CSV</button>
+    </div>
+
+    <div id="stats" class="stats">
+      <div class="stat-card">
+        <h3>Total Views</h3>
+        <div class="value" id="total">0</div>
+      </div>
+
+      <div class="stat-card">
+        <h3>Unique Visitors</h3>
+        <div class="value" id="unique">0</div>
+      </div>
+
+      <div class="stat-card" style="grid-column: span 2;">
+        <h3>Top Pages</h3>
+        <div id="topPagesChart" class="chart bar-chart"></div>
+      </div>
+
+      <div class="stat-card">
+        <h3>Last Visit</h3>
+        <div id="lastVisit">No visits yet</div>
+      </div>
+
+      <div class="actions">
+        <button onclick="clearAnalytics()">Clear Analytics</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/api';
+    let adminKey = '';
+
+    async function loadStats() {
+      const key = document.getElementById('keyInput').value.trim();
+      if (!key) { showMsg('Enter admin key', true); return; }
+      
+      adminKey = key;
+      showMsg('Loading...');
+      
+      try {
+        const res = await fetch(`${API_BASE}/analytics/stats`, {
+          headers: { 'X-Admin-Key': adminKey }
+        });
+        
+        if (res.status === 401) {
+          showMsg('Invalid key', true);
+          return;
+        }
+        
+        const data = await res.json();
+        displayStats(data);
+        showMsg('');
+      } catch (e) {
+        showMsg('Error loading stats', true);
+      }
+    }
+
+    function displayStats(data) {
+      document.getElementById('total').textContent = data.total || 0;
+      document.getElementById('unique').textContent = data.uniqueIPs || 0;
+      
+      document.getElementById('filterBar').style.display = 'flex';
+      
+      const topPagesChart = document.getElementById('topPagesChart');
+      topPagesChart.innerHTML = '';
+      if (data.topPaths && data.topPaths.length > 0) {
+        const maxCount = Math.max(...data.topPaths.map(p => p.count));
+        data.topPaths.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'bar-row';
+          const percentage = (item.count / maxCount) * 100;
+          row.innerHTML = `
+            <div class="bar-label" title="${item.path}">${item.path}</div>
+            <div class="bar-container">
+              <div class="bar" style="width: ${percentage}%"></div>
+            </div>
+            <div class="bar-value">${item.count}</div>
+          `;
+          topPagesChart.appendChild(row);
+        });
+      } else {
+        topPagesChart.innerHTML = '<div style="color: #888; text-align: center; padding: 20px;">No data</div>';
+      }
+      
+      const lastVisit = document.getElementById('lastVisit');
+      if (data.last) {
+        const date = new Date(data.last.ts);
+        lastVisit.textContent = `${date.toLocaleString()} - ${data.last.ip} - ${data.last.path}`;
+      } else {
+        lastVisit.textContent = 'No visits yet';
+      }
+      
+      document.getElementById('stats').classList.add('visible');
+    }
+
+    async function clearAnalytics() {
+      if (!confirm('Clear all analytics data?')) return;
+      
+      try {
+        const res = await fetch(`${API_BASE}/analytics/clear`, {
+          method: 'POST',
+          headers: { 'X-Admin-Key': adminKey }
+        });
+        
+        if (res.ok) {
+          showMsg('Analytics cleared');
+          loadStats();
+        } else {
+          showMsg('Failed to clear', true);
+        }
+      } catch (e) {
+        showMsg('Error clearing', true);
+      }
+    }
+
+    function showMsg(text, isError = false) {
+      const msg = document.getElementById('msg');
+      msg.textContent = text;
+      msg.className = 'msg ' + (isError ? 'error' : '');
+    }
+
+    function exportCSV() {
+      if (!adminKey) { showMsg('Load stats first', true); return; }
+      
+      try {
+        const total = document.getElementById('total').textContent;
+        const unique = document.getElementById('unique').textContent;
+        
+        let csv = 'Metric,Value\n';
+        csv += `Total Views,${total}\n`;
+        csv += `Unique Visitors,${unique}\n`;
+        
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'analytics.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        
+        showMsg('Exported successfully');
+      } catch (e) {
+        showMsg('Export failed', true);
+      }
+    }
+
+    // Auto-refresh every 1 second
+    let refreshInterval = null;
+    function startAutoRefresh() {
+      if (refreshInterval) clearInterval(refreshInterval);
+      refreshInterval = setInterval(() => {
+        if (adminKey) loadStats();
+      }, 1000);
+    }
+
+    document.getElementById('timeFilter').addEventListener('change', () => {
+      if (adminKey) loadStats();
+    });
+  </script>
+</body>
+</html>
